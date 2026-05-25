@@ -1,4 +1,4 @@
-name: Build Custom OpenWrt 23.05.5 for MikroTik
+name: Build Full Custom OpenWrt 23.05.6 for MikroTik
 
 on:
   workflow_dispatch:
@@ -12,10 +12,10 @@ jobs:
           sudo apt update
           sudo DEBIAN_FRONTEND=noninteractive apt install -y build-essential clang flex bison gawk gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev python3-setuptools rsync unzip zlib1g-dev file wget
 
-      - name: Clone OpenWrt
+      - name: Clone OpenWrt 23.05.6
         run: |
           H="github.com" && R="openwrt/openwrt"
-          git clone --branch v23.05.5 https://$H/$R.git openwrt
+          git clone --branch v23.05.6 https://$H/$R.git openwrt
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
@@ -33,28 +33,32 @@ jobs:
            	/*
           EOF
 
-      - name: Apply Sysupgrade Block Flag
+      - name: Configure Full Release Profile
         run: |
           cd openwrt
-          mkdir -p files/sbin/
-          cat << 'EOF' > files/sbin/sysupgrade
-          #!/bin/sh
-          echo "ОБНОВЛЕНИЕ ЗАБЛОКИРОВАНО! КАСТОМНЫЙ ЧИП NAND."
-          exit 1
-          EOF
-          chmod +x files/sbin/sysupgrade
-
-      - name: Configure and Compile
-        run: |
-          cd openwrt
+          # Задаем целевое устройство
           echo 'CONFIG_TARGET_ath79=y' > .config
           echo 'CONFIG_TARGET_ath79_mikrotik=y' >> .config
           echo 'CONFIG_TARGET_ath79_mikrotik_DEVICE_mikrotik_routerboard-951g-2hnd=y' >> .config
+          
+          # Принудительно включаем LuCI (веб-интерфейс) и базовую сеть в образ
+          echo 'CONFIG_PACKAGE_luci=y' >> .config
+          echo 'CONFIG_PACKAGE_luci-ssl=y' >> .config
+          echo 'CONFIG_PACKAGE_dnsmasq=y' >> .config
+          echo 'CONFIG_PACKAGE_ip6tables=y' >> .config
+          echo 'CONFIG_PACKAGE_ppp=y' >> .config
+          echo 'CONFIG_PACKAGE_ppp-mod-pppoe=y' >> .config
+          
+          # Накатываем дефолтные зависимости для портов и свитча
           make defconfig
+
+      - name: Compile Firmware
+        run: |
+          cd openwrt
           make -j$(nproc)
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: openwrt-mikrotik-firmware
+          name: openwrt-23-05-6-full-firmware
           path: openwrt/bin/targets/ath79/mikrotik/*
