@@ -20,30 +20,26 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Apply FORESEE NAND Patch
+      - name: Apply Samsung ID Hijack Patch
         run: |
           cd openwrt
           mkdir -p target/linux/ath79/patches-5.15/
-          cat << 'EOF' > target/linux/ath79/patches-5.15/999-fix-foresee-nand.patch
+          cat << 'EOF' > target/linux/ath79/patches-5.15/999-fix-samsung-hijack.patch
           --- a/drivers/mtd/nand/raw/nand_ids.c
           +++ b/drivers/mtd/nand/raw/nand_ids.c
-          @@ -52,2 +52,4 @@
+          @@ -52,2 +52,3 @@
            struct nand_flash_dev nand_flash_ids[] = {
-          +	{ .name = "FS33ND01GS108TF10 1G 3.3V 8-bit", {{ .mfr_id = 0xcd, .dev_id = 0xf1 }}, .pagesize = SZ_2K, .chipsize = 128, .erasesize = SZ_128K, .options = 0, .id_len = 2, .oobsize = 64, .ecc.strength_ds = 4, .ecc.step_ds = 512 },
-          +	{ .name = "FS33ND01GS108TF10 alt 1G 3.3V 8-bit", {{ .mfr_id = 0xcd, .dev_id = 0x31 }}, .pagesize = SZ_2K, .chipsize = 128, .erasesize = SZ_128K, .options = 0, .id_len = 2, .oobsize = 64, .ecc.strength_ds = 4, .ecc.step_ds = 512 },
+          +	{ .name = "FORESEE Fake Samsung 1G 3.3V 8-bit", {{ .mfr_id = 0xec, .dev_id = 0xf1 }}, .pagesize = SZ_2K, .chipsize = 128, .erasesize = SZ_128K, .options = 0, .id_len = 2, .oobsize = 64, .ecc.strength_ds = 4, .ecc.step_ds = 512 },
            	/*
           EOF
-
 
       - name: Configure Full Release Profile
         run: |
           cd openwrt
-          # Задаем целевое устройство
           echo 'CONFIG_TARGET_ath79=y' > .config
           echo 'CONFIG_TARGET_ath79_mikrotik=y' >> .config
           echo 'CONFIG_TARGET_ath79_mikrotik_DEVICE_mikrotik_routerboard-951g-2hnd=y' >> .config
           
-          # Принудительно включаем LuCI (веб-интерфейс) и базовую сеть в образ
           echo 'CONFIG_PACKAGE_luci=y' >> .config
           echo 'CONFIG_PACKAGE_luci-ssl=y' >> .config
           echo 'CONFIG_PACKAGE_dnsmasq=y' >> .config
@@ -51,7 +47,6 @@ jobs:
           echo 'CONFIG_PACKAGE_ppp=y' >> .config
           echo 'CONFIG_PACKAGE_ppp-mod-pppoe=y' >> .config
           
-          # Накатываем дефолтные зависимости для портов и свитча
           make defconfig
 
       - name: Compile Firmware
