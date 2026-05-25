@@ -1,0 +1,59 @@
+name: Build Custom OpenWrt 23.05.5 for MikroTik
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential clang flex bison gawk gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev python3-setuptools rsync unzip zlib1g-dev file wget python3-distutils
+
+      - name: Clone OpenWrt
+        run: |
+          git clone --branch v23.05.5 https://github.com openwrt
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Apply GigaDevice NAND Patch
+        run: |
+          cd openwrt
+          mkdir -p target/linux/ath79/patches-5.15/
+          cat << 'EOF' > target/linux/ath79/patches-5.15/999-fix-gigadevice-nand.patch
+          --- a/drivers/mtd/nand/raw/nand_ids.c
+          +++ b/drivers/mtd/nand/raw/nand_ids.c
+          @@ -52,2 +52,3 @@
+           struct nand_flash_dev nand_flash_ids[] = {
+          +	{ .name = "GD9FU1G8F3A 1G 3.3V 8-bit", {{ .mfr_id = 0xc8, .dev_id = 0xf1 }}, .pagesize = SZ_2K, .chipsize = 128, .erasesize = SZ_128K, .options = 0, .id_len = 2, .oobsize = 64, .ecc.strength_ds = 4, .ecc.step_ds = 512 },
+           	/*
+          EOF
+
+      - name: Apply Sysupgrade Block Flag
+        run: |
+          cd openwrt
+          mkdir -p files/sbin/
+          cat << 'EOF' > files/sbin/sysupgrade
+          #!/bin/sh
+          echo "ОБНОВЛЕНИЕ ЗАБЛОКИРОВАНО! КАСТОМНЫЙ ЧИП NAND."
+          exit 1
+          EOF
+          chmod +x files/sbin/sysupgrade
+
+      - name: Configure and Compile
+        run: |
+          cd openwrt
+          echo 'CONFIG_TARGET_ath79=y' > .config
+          echo 'CONFIG_TARGET_ath79_mikrotik=y' >> .config
+          echo 'CONFIG_TARGET_ath79_mikrotik_DEVICE_mikrotik_routerboard-951g-2hnd=y' >> .config
+          make defconfig
+          make -j$(nproc)
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-mikrotik-firmware
+          path: openwrt/bin/targets/ath79/mikrotik/*
