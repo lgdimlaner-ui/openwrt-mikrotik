@@ -1,0 +1,65 @@
+name: Build Full Custom OpenWrt 25.12.4 for MikroTik
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo DEBIAN_FRONTEND=noninteractive apt install -y build-essential clang flex bison gawk gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev python3-setuptools rsync unzip zlib1g-dev file wget
+
+      - name: Clone OpenWrt 25.12.4
+        run: |
+          H="github.com" && R="openwrt/openwrt"
+          git clone --branch v25.12.4 https://$H/$R.git openwrt
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Apply GigaDevice NAND Patch (Kernel 6.12)
+        run: |
+          cd openwrt
+          mkdir -p target/linux/ath79/patches-6.12/
+          cat << 'EOF' > target/linux/ath79/patches-6.12/999-fix-gigadevice-nand.patch
+          --- a/drivers/mtd/nand/raw/nand_ids.c
+          +++ b/drivers/mtd/nand/raw/nand_ids.c
+          @@ -52,2 +52,3 @@
+           struct nand_flash_dev nand_flash_ids[] = {
+          +	{ .name = "GD9FU1G8F3A 1G 3.3V 8-bit", {{ .mfr_id = 0xc8, .dev_id = 0xf1 }}, .pagesize = SZ_2K, .chipsize = 128, .erasesize = SZ_128K, .options = 0, .id_len = 2, .oobsize = 64, .ecc.strength_ds = 4, .ecc.step_ds = 512 },
+           	/*
+          EOF
+
+      - name: Configure Full Release Profile 25.12
+        run: |
+          cd openwrt
+          # Задаем архитектуру и конкретное устройство по новым правилам 25-й ветки
+          echo 'CONFIG_TARGET_ath79=y' > .config
+          echo 'CONFIG_TARGET_ath79_mikrotik=y' >> .config
+          echo 'CONFIG_TARGET_ath79_mikrotik_DEVICE_mikrotik_routerboard-951g-2hnd=y' >> .config
+          
+          # Принудительно вшиваем современный LuCI и пакетную базу
+          echo 'CONFIG_PACKAGE_luci=y' >> .config
+          echo 'CONFIG_PACKAGE_luci-ssl=y' >> .config
+          echo 'CONFIG_PACKAGE_dnsmasq=y' >> .config
+          echo 'CONFIG_PACKAGE_apk=y' >> .config
+          
+          # Включаем обязательную поддержку DSA-архитектуры для свитча AR8327 в ядре 6.12
+          echo 'CONFIG_PACKAGE_kmod-net-selftests=n' >> .config
+          
+          # Генерируем финальные зависимости
+          make defconfig
+
+      - name: Compile Firmware
+        run: |
+          cd openwrt
+          make -j$(nproc)
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-25-12-4-full-firmware
+          path: openwrt/bin/targets/ath79/mikrotik/*
