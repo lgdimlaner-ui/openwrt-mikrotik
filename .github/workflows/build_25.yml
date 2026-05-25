@@ -20,18 +20,20 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Apply GigaDevice NAND Patch (Kernel 6.12)
+      - name: Apply FORESEE NAND Patch (Kernel 6.12)
         run: |
           cd openwrt
           mkdir -p target/linux/ath79/patches-6.12/
-          cat << 'EOF' > target/linux/ath79/patches-6.12/999-fix-gigadevice-nand.patch
+          cat << 'EOF' > target/linux/ath79/patches-6.12/999-fix-foresee-nand.patch
           --- a/drivers/mtd/nand/raw/nand_ids.c
           +++ b/drivers/mtd/nand/raw/nand_ids.c
-          @@ -52,2 +52,3 @@
+          @@ -52,2 +52,4 @@
            struct nand_flash_dev nand_flash_ids[] = {
-          +	{ .name = "GD9FU1G8F3A 1G 3.3V 8-bit", {{ .mfr_id = 0xc8, .dev_id = 0xf1 }}, .pagesize = SZ_2K, .chipsize = 128, .erasesize = SZ_128K, .options = 0, .id_len = 2, .oobsize = 64, .ecc.strength_ds = 4, .ecc.step_ds = 512 },
+          +	{ .name = "FS33ND01GS108TF10 1G 3.3V 8-bit", {{ .mfr_id = 0xcd, .dev_id = 0xf1 }}, .pagesize = SZ_2K, .chipsize = 128, .erasesize = SZ_128K, .options = 0, .id_len = 2, .oobsize = 64, .ecc.strength_ds = 4, .ecc.step_ds = 512 },
+          +	{ .name = "FS33ND01GS108TF10 alt 1G 3.3V 8-bit", {{ .mfr_id = 0xcd, .dev_id = 0x31 }}, .pagesize = SZ_2K, .chipsize = 128, .erasesize = SZ_128K, .options = 0, .id_len = 2, .oobsize = 64, .ecc.strength_ds = 4, .ecc.step_ds = 512 },
            	/*
           EOF
+
 
       - name: Configure Full Release Profile 25.12
         run: |
